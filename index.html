@@ -809,7 +809,14 @@ function drawEnding(dt) {
   // big words: thin white outline, small, perfectly still, no effects
   endZ = clamp(endZ + (endZoom ? dt : -dt) / .35, 0, 1); const ze = ease(endZ);
   if (ze > 0 && endZoom) { const tl = endTiles.find(q => q.n === endZoom.n), p = loadPic(endZoom.n - 1); if (tl && p && p.el) { const pw = p.el.width, ph = p.el.height, k = Math.min(w * .96 / pw, h * .9 / ph), W = pw * k, H = ph * k, x = lerp(tl.x, (w - W) / 2, ze), y = lerp(tl.y, (h - H) / 2, ze), ww = lerp(tl.w, W, ze), hh = lerp(tl.h, H, ze);
-    c.save(); c.fillStyle = `rgba(0,0,0,${.8 * ze})`; c.fillRect(0, 0, w, h); c.beginPath(); c.rect(x, y, ww, hh); c.clip(); c.drawImage(p.el, 0, 0, pw, ph, x, y, ww, hh); c.restore(); } }
+    c.save(); c.fillStyle = `rgba(0,0,0,${.8 * ze})`; c.fillRect(0, 0, w, h); c.beginPath(); c.rect(x, y, ww, hh); c.clip(); c.drawImage(p.el, 0, 0, pw, ph, x, y, ww, hh); c.restore();
+    { const ph2 = PHOTOS[endZoom.n - 1], base = Math.min(w * .05, h * .03), gx = x, gy = y + hh - base * 9; // same caption as the stage-clear card: number, name, country, credit
+      c.save(); c.globalAlpha = ze; const gr = c.createLinearGradient(0, gy, 0, y + hh); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.78)'); c.fillStyle = gr; c.fillRect(gx, gy, ww, y + hh - gy);
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; const fam = 'system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif', cx2 = gx + ww / 2;
+      c.fillStyle = '#19f0ff'; c.font = `700 ${base * .8}px ${fam}`; c.fillText('STAGE ' + String(endZoom.n).padStart(2, '0') + (endZoom.n === STAGES ? ' / ALL CLEAR' : ' CLEAR'), cx2, y + hh - base * 5.2);
+      c.fillStyle = '#fff'; c.font = `800 ${base * 1.5}px ${fam}`; c.fillText(ph2.name, cx2, y + hh - base * 3.4);
+      c.fillStyle = 'rgba(255,255,255,.85)'; c.font = `600 ${base * .85}px ${fam}`; c.fillText(ph2.country, cx2, y + hh - base * 2.1);
+      c.fillStyle = 'rgba(255,255,255,.6)'; c.font = `500 ${base * .62}px ${fam}`; c.fillText('Photo: Pexels (Pexels License) · pexels.com/photo/' + ph2.id, cx2, y + hh - base * .9); c.restore(); } } }
   if (!endZoom && endZ <= 0) { const fs = Math.min(w * .075, h * .05); c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${fs}px Inter, "Helvetica Neue", Arial, sans-serif`; c.fillStyle = '#fff';
     c.fillText('COMPLETE!', w / 2, h * .46); c.fillText('THANK YOU!', w / 2, h * .54); c.restore(); }
   if (endT > 14.4) { c.fillStyle = `rgba(0,0,0,${(endT - 14.4) / .6})`; c.fillRect(0, 0, w, h); }
