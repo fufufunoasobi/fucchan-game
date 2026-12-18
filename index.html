@@ -257,7 +257,7 @@ function loadPic(i) {
   const next = () => {
     if (k >= urls.length) { p.st = 'NG'; return; }
     const im = new Image(); im.referrerPolicy = 'no-referrer';
-    im.onload = () => { p.el = im; p.w = im.naturalWidth; p.h = im.naturalHeight; p.ok = true; p.st = 'OK'; if (pic === p) dirty = true; };
+    im.onload = () => { p.el = im; p.w = im.naturalWidth; p.h = im.naturalHeight; p.ok = true; p.st = 'OK'; if (pic === p) dirty = true; if (state === 'gameover') buildGallery(); };
     im.onerror = next; im.src = urls[k++];
   };
   next();
@@ -689,7 +689,7 @@ function buildGallery() {
   for (let n = 1; n <= STAGES; n++) {
     const [c, r] = pos(n), d = document.createElement('div'); d.className = 'nd' + (n % 5 === 0 ? ' cpn' : '') + (n === cp && cp > 1 ? ' go' : ''); d.style.gridColumn = c + 1; d.style.gridRow = r + 1;
     const p = cleared.includes(n) ? loadPic(n - 1) : null;
-    if (p && p.el) { const im = document.createElement('img'); im.src = p.el.src; im.alt = ''; im.addEventListener('click', () => { $('lbImg').src = im.src; $('lbCap').textContent = 'STAGE ' + String(n).padStart(2, '0') + ' / ' + PHOTOS[n - 1].name + ' / ' + PHOTOS[n - 1].country; $('lb').hidden = false; }); d.appendChild(im); }
+    if (p && p.ok) { const im = document.createElement('img'); im.src = p.el.src; im.alt = ''; im.addEventListener('click', () => { $('lbImg').src = im.src; $('lbCap').textContent = 'STAGE ' + String(n).padStart(2, '0') + ' / ' + PHOTOS[n - 1].name + ' / ' + PHOTOS[n - 1].country; $('lb').hidden = false; }); d.appendChild(im); }
     else { const q = document.createElement('div'); q.className = 'sq' + (n === stage ? ' cur' : ''); d.appendChild(q); }
     g.appendChild(d);
   }
@@ -1221,7 +1221,7 @@ function startOpening() {
   lives = 3; score = 0; nextLife = 100000; lifeDue = 0; stage = 1; grid = null; pic = loadPic(0); loadPic(1);
   layout(); musicStop(); sfxOpenTone(0);
 }
-function endOpening() { if (state !== 'opening') return; capEl.textContent = ''; titleFade = -1; stopOpenTone(); beginStageIntro(devStage); }
+function endOpening() { if (state !== 'opening') return; capEl.textContent = ''; if (devStage > 1 && devStage <= STAGES) cleared = Array.from({ length: devStage - 1 }, (_, i) => i + 1); /* test picker: earlier stages count as won */ titleFade = -1; stopOpenTone(); beginStageIntro(devStage); }
 function glowStar(c, x, y, r, rot, a, warm) { // a soft glowing ball
   const g = c.createRadialGradient(x, y, 0, x, y, r), pu = .9 + .1 * Math.sin(rot);
   g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(.22, warm ? `rgba(255,190,80,${a * .8})` : `rgba(160,240,255,${a * .7})`); g.addColorStop(.55, warm ? `rgba(255,120,40,${a * .25})` : `rgba(60,170,255,${a * .22})`); g.addColorStop(1, warm ? 'rgba(255,120,40,0)' : 'rgba(60,170,255,0)');
