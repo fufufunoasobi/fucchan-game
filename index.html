@@ -753,9 +753,28 @@ let zouMode = false, endT = 0, fwk = [], fwT = 0, hid = null, endSnd = null; con
 function startEnding() {
   $('ovOver').hidden = true; $('ovClear').hidden = true; $('ovTitle').hidden = true; hudEl.hidden = true; $('fxbar').hidden = true; $('lb').hidden = true;
   for (let i = 0; i < STAGES; i++) loadPic(i);
-  state = 'ending'; endT = 0; fwk = []; endZoom = null; endZ = 0; fwT = 0; stateT = 0; initAudio(); musicStop(); sfxEnding();
+  state = 'ending'; endT = 0; fwk = []; endZoom = null; endZ = 0; fwT = 0; stateT = 0; initAudio(); musicStop(); bgmStart();
 }
 function sfxBoom() { if (!ac || muted) return; const t = now(); noise(t, .45, .5, 90, 2200); tone(110, t, .35, .5, 'tri', 28); noise(t + .06, .25, .3, 4500); }
+/* ending BGM: the stage-music style (lute plucks in canon) turned festive — pentatonic music-box canon, 8-bar loop (candidate 5) */
+let bgm = null;
+function bgmCompose() {
+  let sd = 777 + 4 * 131; const rr = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+  const RH = [[4, 4, 4, 4], [2, 2, 4, 2, 2, 4], [4, 2, 2, 4, 4], [2, 2, 2, 2, 2, 2, 2, 2], [6, 2, 4, 4], [3, 1, 4, 4, 4], [2, 2, 4, 4, 4]], notes = []; let st = 0, d = 0;
+  for (let b = 0; b < 8; b++) { const last = b === 7, half = b === 3, rh = last ? [4, 4, 8] : RH[(rr() * RH.length) | 0];
+    rh.forEach((n, i) => { if (last && i === rh.length - 1) d = 7; else if (half && i === rh.length - 1) d = 4; else { const q = rr(); let step = q < .34 ? 1 : q < .52 ? 2 : q < .62 ? 3 : q < .82 ? -1 : q < .93 ? -2 : 0; if (b === 0 && i === 0) step = 0; if (d > 9) step = -Math.abs(step || 1); if (d < -1) step = Math.abs(step || 1); d += step; } notes.push({ s: st, d, n }); st += n; }); }
+  return { notes, len: 128 };
+}
+function bgmBox(f, t, v) { if (!ac) return; const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), h = ac.createGain(); o.type = 'triangle'; o2.type = 'sine'; o.frequency.value = f * 2; o2.frequency.value = f * 4; h.gain.value = .3;
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .002); g.gain.exponentialRampToValueAtTime(.0001, t + .9); o.connect(g); o2.connect(h); h.connect(g); g.connect(master); o.start(t); o2.start(t); o.stop(t + 1); o2.stop(t + 1); }
+function bgmStart() { if (!ac) return; bgm = { c: bgmCompose(), t0: now() + .2, next: now() + .2, sd: 60 / 100 / 4 }; }
+function bgmTick() {
+  if (!bgm || !ac || muted) return; const b = now() + .6; if (bgm.next >= b) return; const a = bgm.next, { c, t0, sd } = bgm, PE = [0, 2, 4, 7, 9, 12, 14], dg = d => { const o = Math.floor(d / 7), k = ((d % 7) + 7) % 7; return 65 + PE[k] + 12 * o; };
+  [{ dl: 0, off: 0, v: .1 }, { dl: 16, off: 5, v: .07 }, { dl: 32, off: -5, v: .06 }].forEach(V => { for (let lp = 0; lp < 400; lp++) { const base = t0 + (lp * c.len + V.dl) * sd; if (base > b) break; if (base + c.len * sd < a) continue; for (const nt of c.notes) { const t = base + nt.s * sd; if (t >= a && t < b) bgmBox(mf(dg(nt.d + V.off)), t, V.v); } } });
+  for (let lp = 0; lp < 400; lp++) { const base = t0 + lp * c.len * sd; if (base > b) break; if (base + c.len * sd < a) continue; for (const nt of c.notes) { const t = base + nt.s * sd; if (t >= a && t < b) pluck(mf(dg(nt.d - 7)), t, nt.n * sd, .07); } }
+  const half = 8 * sd; for (let k = Math.max(0, Math.floor((a - t0) / half)); t0 + k * half < b; k++) { const t = t0 + k * half; if (t >= a && t < b) pluck(mf(65 - 24 + (k % 2 && Math.floor(k / 2) % 2 ? 7 : 0)), t, half * 1.2, .17); }
+  bgm.next = b;
+}
 function sfxEnding() { // fifteen seconds of harsh, stuttering noise with sweeping filters and a grinding low drone
   if (!ac || muted) return; const t = now() + .02, D = 15, s = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
   s.buffer = noiseBuf; s.loop = true; bp.type = 'bandpass'; bp.Q.value = 1.1; bp.frequency.setValueAtTime(800, t); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.5, t + .15);
@@ -780,7 +799,7 @@ function endSpecks(t) { // a white dot at the centre keeps shedding light outwar
   c.globalAlpha = 1; bigDot(c, cx, cy, t, 1, 1.3);
 }
 function drawEnding(dt) {
-  const c = ctx, w = cv.width, h = cv.height, D = DPR; if (!endZoom) endT += dt; endSpecks(endT); // light specks gather to the centre without ever stopping
+  const c = ctx, w = cv.width, h = cv.height, D = DPR; if (!endZoom) endT += dt; bgmTick(); endSpecks(endT); // light specks gather to the centre without ever stopping
   fwT -= dt; if (fwT <= 0) { fwT = rnd(.12, .34); sfxBoom(); const bx = rnd(.12, .88) * w, by = rnd(.12, .6) * h, hu = rnd(0, 360), n = 56;
     for (let k = 0; k < n; k++) { const an = k / n * TAU + rnd(-.05, .05), v = rnd(.4, 1) * rnd(120, 330) * D; fwk.push({ x: bx, y: by, vx: Math.cos(an) * v, vy: Math.sin(an) * v, life: rnd(.9, 1.7), age: 0, h: (hu + rnd(-30, 30) + 360) % 360 }); } }
   c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
@@ -803,7 +822,7 @@ cv.addEventListener('pointerdown', (e) => { // ending: tap a picture to enlarge 
 function mkAgent(x, y) { return { p: { x, y, drawing: false, sx: x, sy: y }, trail: [], dir: [1, 0], acc: 0, seg: 0, plan: null, retreat: false, steps: 0, rx: undefined, ry: undefined }; }
 function inAgent(a, fn) { Object.assign(P, a.p); trail = a.trail; fn(); a.p = { x: P.x, y: P.y, drawing: P.drawing, sx: P.sx, sy: P.sy }; a.trail = trail; trail = []; }
 function addAgent() { const e = Math.random() * 4 | 0, x = e < 2 ? (e ? GW - 1 : 0) : (Math.random() * (GW - 2) | 0) + 1, y = e < 2 ? (Math.random() * (GH - 2) | 0) + 1 : (e === 2 ? 0 : GH - 1), q = nearestEdge(x, y), a = mkAgent(q[0], q[1]); hid.ag.push(a); }
-function startHidden() { // stage 31: you are the zou. The Fucchans keep drawing lines and claiming the field; touch one and it vanishes
+function startHidden() { bgm = null; // stage 31: you are the zou. The Fucchans keep drawing lines and claiming the field; touch one and it vanishes
   hudEl.hidden = false; hudEl.style.visibility = 'hidden'; layout(); initStage(1); lives = 3; score = 0; zouMode = true; hiddenSetup();
 }
 function hiddenSetup() { // used for the hidden stage and every later stage once the Fucchans have won it (the player stays the zou)
