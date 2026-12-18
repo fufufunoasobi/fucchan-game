@@ -124,7 +124,7 @@ const PHOTOS = [
   [2412603, 'Great Wall', 'China'],
   [3772783, 'Pyramids of Giza', 'Egypt'],
   [1570610, 'Machu Picchu', 'Peru'],
-  [33428851, 'Itsukushima Shrine', 'Japan'],
+  [404313, 'Neuschwanstein Castle', 'Germany'],
   [2225439, 'Colosseum', 'Italy'],
   [5279020, 'Angkor Wat', 'Cambodia'],
   [20139253, 'Acropolis of Athens', 'Greece'],
@@ -148,7 +148,7 @@ const PHOTOS = [
   [5232953, 'Yosemite', 'USA'],
   [18152639, 'Bagan', 'Myanmar'],
   [23232507, 'Victoria Falls', 'Zambia / Zimbabwe'],
-  [404313, 'Neuschwanstein Castle', 'Germany']
+  [33428851, 'Itsukushima Shrine', 'Japan']
 ].map(a => ({ id: a[0], name: a[1], country: a[2], url: PX(a[0]) }));
 
 /* ---------- DOM ---------- */
@@ -819,8 +819,8 @@ function drawEnding(dt) {
       c.fillStyle = 'rgba(255,255,255,.6)'; c.font = `500 ${base * .62}px ${fam}`; c.fillText('Photo: Pexels (Pexels License) · pexels.com/photo/' + ph2.id, cx2, y + hh - base * .9); c.restore(); } } }
   if (!endZoom && endZ <= 0) { const fs = Math.min(w * .075, h * .05); c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${fs}px Inter, "Helvetica Neue", Arial, sans-serif`; c.fillStyle = '#fff';
     c.fillText('COMPLETE!', w / 2, h * .46); c.fillText('THANK YOU!', w / 2, h * .54); c.restore(); }
-  if (endT > 14.4) { c.fillStyle = `rgba(0,0,0,${(endT - 14.4) / .6})`; c.fillRect(0, 0, w, h); }
-  if (endT >= 15) startHidden();
+  if (endT > 29.4) { c.fillStyle = `rgba(0,0,0,${(endT - 29.4) / .6})`; c.fillRect(0, 0, w, h); }
+  if (endT >= 30) startHidden();
 }
 cv.addEventListener('pointerdown', (e) => { // ending: tap a picture to enlarge it, tap again to close
   if (state !== 'ending') return; const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) * cv.width / r.width, py = (e.clientY - r.top) * cv.height / r.height;
