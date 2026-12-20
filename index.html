@@ -1272,7 +1272,7 @@ function drawCuneiform(c, cx, cy, h, po, fi) {
   });
   c.restore();
 }
-const GEO_RISE = .7, GEO_HANG = .3, ROT_END = 1.5; // ROT_END: total turn of the geometry (slow)
+const GEO_RISE = .7, GEO_HANG = .3, ROT_END = 1.5, COLLAPSE_LEAD = .2; // ROT_END: total turn of the geometry (slow)
 const OP_G = 5.0, OP_V = 7.676, OP_W = 4.2, OP_REAL = 13.7 - (1.2 - .7 - .3), MC = 4.5, RS = Array.from({ length: 13 }, (_, i) => 2.4 + i * .13);
 let titleFade = -1, openG = null, opCache = null;
 function ringPts(k, tr, cx, cy, u, g) { const n = 3 + k, rr = (8.5 + k * 4.5) * u * g, rot = -Math.PI / 2 + tr * .12 * (k % 2 ? 1 : -1); return Array.from({ length: n }, (_, i) => [cx + Math.cos(rot + i * TAU / n) * rr, cy + Math.sin(rot + i * TAU / n) * rr]); }
@@ -1286,10 +1286,15 @@ function buildOpCache(cx, cy, u, H) {
   const pairs = G.map((a, j) => { let b = T[Math.floor(j * T.length / G.length)].slice(); const d1 = Math.hypot(a[0] - b[0], a[1] - b[1]) + Math.hypot(a[2] - b[2], a[3] - b[3]), d2 = Math.hypot(a[0] - b[2], a[1] - b[3]) + Math.hypot(a[2] - b[0], a[3] - b[1]); if (d2 < d1) b = [b[2], b[3], b[0], b[1]]; return [a, b]; });
   return { key: cv.width + 'x' + cv.height, pairs };
 }
+function opXf(a, j, c, u) { // a line breaking away: it turns about its middle and drifts off, more as c grows
+  const ang = hs1(j, 21) * TAU, m = (.4 + hs1(j, 22)) * u * 6 * c, th = (hs1(j, 23) - .5) * .9 * c, mx = (a[0] + a[2]) / 2, my = (a[1] + a[3]) / 2, co = Math.cos(th), si = Math.sin(th), dx = Math.cos(ang) * m, dy = Math.sin(ang) * m;
+  const f = (x, y) => [mx + (x - mx) * co - (y - my) * si + dx, my + (x - mx) * si + (y - my) * co + dy], p1 = f(a[0], a[1]), p2 = f(a[2], a[3]);
+  return [p1[0], p1[1], p2[0], p2[1]];
+}
 function drawOpening(t0) {
-  let rotP = 0; // the geometry's turning is steady (linear in real time) while its size follows the thrown-object curve
+  let rotP = 0, colC = 0; // the geometry's turning is steady (linear in real time) while its size follows the thrown-object curve
   if (t0 >= 7.0) { // thrown-object timing: the geometry flies out decelerating (rise), hangs at the top, then falls back accelerating (shrink into the logo)
-    const gu = t0 - 7.0; rotP = clamp((gu - .114) / (GEO_RISE + GEO_HANG - .114), 0, 1);
+    const gu = t0 - 7.0; rotP = clamp((gu - .114) / (GEO_RISE + GEO_HANG - .114), 0, 1); colC = clamp((gu - (GEO_RISE + GEO_HANG - COLLAPSE_LEAD)) / COLLAPSE_LEAD, 0, 1); colC *= colC;
     if (gu < GEO_RISE) { const p = gu / GEO_RISE; t0 = 7.0 + .7 * (1 - (1 - p) * (1 - p)); }
     else if (gu < GEO_RISE + GEO_HANG) t0 = 7.7 + (gu - GEO_RISE) / GEO_HANG * .5;
     else t0 = 8.2 + (gu - GEO_RISE - GEO_HANG);
@@ -1316,26 +1321,31 @@ function drawOpening(t0) {
   } else if (t < MC) { // the triangle grows into nested geometry
     const tr = t - 2.4, uu = u * (1 + .5 * clamp(tr / (MC - 2.4), 0, 1)); let prev = null; // the geometry keeps swelling, past the screen edges
     for (let k = 0; k < 14; k++) {
-      const g = k === 0 ? 1 : clamp((t - RS[k - 1]) / .5, 0, 1); if (g <= 0) break;
+      const g = k === 0 ? 1 : clamp((t - RS[k - 1]) / .5, 0, 1); if (g <= 0) break; const fg = 1 - colC; // the lines start to break up and hand over to the loose lines (below) in the last 0.2 s
       const fin = ringPts(k, ROT_END * rotP, cx, cy, uu, 1), n = fin.length;
       const pts = fin.map((q, i) => { const v = prev ? prev[Math.floor(i * prev.length / n) % prev.length] : q; return [lerp(v[0], q[0], g), lerp(v[1], q[1], g)]; }); // each shape's vertices split off the previous shape's corners
       // batched: one path per alpha level (a few strokes per ring instead of hundreds, so the phone keeps a steady frame rate)
       c.strokeStyle = '#fff'; c.lineWidth = lw;
-      c.globalAlpha = .9; c.beginPath(); for (let i = 0; i < n; i++) { c.moveTo(pts[i][0], pts[i][1]); c.lineTo(pts[(i + 1) % n][0], pts[(i + 1) % n][1]); } c.stroke();
+      c.globalAlpha = .9 * fg; c.beginPath(); for (let i = 0; i < n; i++) { c.moveTo(pts[i][0], pts[i][1]); c.lineTo(pts[(i + 1) % n][0], pts[(i + 1) % n][1]); } c.stroke();
       if (prev) {
-        c.globalAlpha = .4 * g; c.beginPath(); for (let i = 0; i < n; i++) { const b = prev[i % prev.length]; c.moveTo(pts[i][0], pts[i][1]); c.lineTo(b[0] * g + pts[i][0] * (1 - g), b[1] * g + pts[i][1] * (1 - g)); } c.stroke();
-        c.globalAlpha = .3 * g; c.beginPath(); for (let i = 0; i < n; i++) { const b2 = prev[(i + 1) % prev.length]; c.moveTo(pts[i][0], pts[i][1]); c.lineTo(b2[0] * g + pts[i][0] * (1 - g), b2[1] * g + pts[i][1] * (1 - g)); } c.stroke();
+        c.globalAlpha = .4 * g * fg; c.beginPath(); for (let i = 0; i < n; i++) { const b = prev[i % prev.length]; c.moveTo(pts[i][0], pts[i][1]); c.lineTo(b[0] * g + pts[i][0] * (1 - g), b[1] * g + pts[i][1] * (1 - g)); } c.stroke();
+        c.globalAlpha = .3 * g * fg; c.beginPath(); for (let i = 0; i < n; i++) { const b2 = prev[(i + 1) % prev.length]; c.moveTo(pts[i][0], pts[i][1]); c.lineTo(b2[0] * g + pts[i][0] * (1 - g), b2[1] * g + pts[i][1] * (1 - g)); } c.stroke();
       }
-      c.globalAlpha = 1; c.fillStyle = '#fff'; c.beginPath(); for (const q of pts) { c.moveTo(q[0] + dd * .7, q[1]); c.arc(q[0], q[1], dd * .7, 0, TAU); } c.fill();
+      c.globalAlpha = fg; c.fillStyle = '#fff'; c.beginPath(); for (const q of pts) { c.moveTo(q[0] + dd * .7, q[1]); c.arc(q[0], q[1], dd * .7, 0, TAU); } c.fill();
       prev = pts;
+    }
+    if (colC > 0 && opCache) { // loose lines: the same edges, now breaking away from each other
+      const P = new Path2D(); c.strokeStyle = '#fff'; c.lineWidth = lw;
+      opCache.pairs.forEach(([a], j) => { const x = opXf(a, j, colC, u); P.moveTo(x[0], x[1]); P.lineTo(x[2], x[3]); });
+      c.globalAlpha = colC; c.stroke(P); c.globalAlpha = 1;
     }
   } else { // the geometry's own lines drift, turn and settle into the illustration
     if (!opCache || opCache.key !== w + 'x' + h) opCache = buildOpCache(cx, cy, u, H);
     const tc = t - MC, fa = 1 - clamp(tc / .35, 0, 1); // batched: faint lines in one path, solid lines in another
     c.strokeStyle = '#fff'; c.lineWidth = lw;
     const P1 = new Path2D(), P2 = new Path2D(); // 1 = lines that just fade away, 2 = lines that slide into the logo
-    opCache.pairs.forEach(([a, b], j) => {
-      const q = Math.pow(clamp((tc - hs1(j, 1) * .12) / .6, 0, 1), 2); // accelerating shrink (free fall)
+    opCache.pairs.forEach(([a0, b], j) => {
+      const a = opXf(a0, j, 1, u), q = Math.pow(clamp((tc - hs1(j, 1) * .12) / .6, 0, 1), 2); // accelerating shrink (free fall)
       if (j % 4) { if (fa <= 0) return; const q2 = q * .25; P1.moveTo(lerp(a[0], b[0], q2), lerp(a[1], b[1], q2)); P1.lineTo(lerp(a[2], b[2], q2), lerp(a[3], b[3], q2)); return; }
       P2.moveTo(lerp(a[0], b[0], q), lerp(a[1], b[1], q)); P2.lineTo(lerp(a[2], b[2], q), lerp(a[3], b[3], q));
     });
