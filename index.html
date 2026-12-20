@@ -235,6 +235,7 @@ let state = 'title', stateT = 0, time = 0, shake = 0, flash = 0, flashC = '255,2
 const P = { x: 0, y: 0, drawing: false, sx: 0, sy: 0, acc: 0, held: 0, inv: 0, dx: 0, dy: 0, ldx: 0, ldy: -1 };
 let devStage = 1, opPre = false, preStage = 0, rhist = [], hInt = 1 / 30, recClock = 0, claimT = null, viewGrid = null, lastCnt = -1, rewPhase = 0, rewT = 0, rewSp = 4, eggFlash = 0, noScar = false;
 let scarCv = null, scarCtx = null, shots = [], itemT = 8, trail = [], zous = [], sous = [], items = [], parts = [];
+const SPD_K = .8; // all movement speed (Fucchan, zou, sou) x0.8
 let speedT = 0, slowT = 0, souOffT = 0, playT = 0, splitT = 20, hitInfo = null, notice = '', noticeT = 0;
 let pic = null;      // current stage picture {el,w,h,ok}
 const picCache = {};
@@ -271,7 +272,7 @@ function layout() {
   const hudH = hudEl.hidden ? 0 : hudEl.getBoundingClientRect().bottom;
   viewX = Math.round(8 * DPR); viewY = Math.round((hudH + 6) * DPR);
   viewW = cv.width - 2 * viewX; viewH = cv.height - viewY - Math.round((hudEl.hidden ? 8 : 34) * DPR);
-  if (grid) { cdev = Math.max(2, Math.floor(Math.min(viewW / GW, viewH / baseRows))); rebuildCanvases(); }
+  if (grid) { cdev = stageDims(stage).cd; rebuildCanvases(); }
 }
 let baseRows = 64;
 function stageDims(s) {
@@ -443,7 +444,7 @@ function updateZou(z, dt, speedMul) {
   z.tw = (z.tw === undefined ? 0 : z.tw) - dt;
   if (z.tw <= 0) { z.tw = rnd(.25, 1.0); const j = rnd(-1.4, 1.4), c = Math.cos(j), s = Math.sin(j), vx = z.vx * c - z.vy * s, vy = z.vx * s + z.vy * c; z.vx = vx; z.vy = vy; z.spin = (Math.random() < .5 ? -1 : 1) * rnd(.2, 1.3); z.spm = rnd(.55, 1.5); }
   z.sm = lerp(z.sm || 1, z.spm || 1, Math.min(1, dt * 4));
-  const spd = z.sp * speedMul * z.sm, cur = zouCellsAt(z, z.cx, z.cy, z.ang, z.R), stuck = zouBlocked(cur);
+  const spd = z.sp * speedMul * z.sm * SPD_K, cur = zouCellsAt(z, z.cx, z.cy, z.ang, z.R), stuck = zouBlocked(cur);
   let bounced = false, hp = null, bc;
   const nx = z.cx + z.vx * spd * dt;
   if (!stuck && (bc = blockedCell(zouCellsAt(z, nx, z.cy, z.ang, z.R)))) { z.vx = -z.vx; bounced = true; hp = bc; } else z.cx = nx;
@@ -499,7 +500,7 @@ function playerUpdate(dt) {
   if (d[0] || d[1]) {
     if (d[0] !== P.dx || d[1] !== P.dy) P.held *= 0.55;
     P.dx = d[0]; P.dy = d[1]; P.held += dt;
-    const sp = lerp(5, 11.4, ease(P.held / 1.7)) * (speedT > 0 ? 1.5 : 1);
+    const sp = lerp(5, 11.4, ease(P.held / 1.7)) * (speedT > 0 ? 1.5 : 1) * SPD_K;
     P.spd = sp; P.acc += sp * dt;
     while (P.acc >= 1) {
       P.acc -= 1;
@@ -602,7 +603,7 @@ function burstCells(n) { // fine twinkling specks burst out, like the opening's 
 function souUpdate(s, dt) {
   if (!s.alive) { s.respawn -= dt; if (s.respawn <= 0) { respawnSou(s); } return; }
   if (s.wait > 0) { s.wait -= dt; return; }
-  s.acc += s.sp * dt * (1);
+  s.acc += s.sp * dt * SPD_K;
   while (s.acc >= 1) {
     s.acc -= 1;
     const turn = Math.random() < .5 ? 1 : -1;
@@ -1254,7 +1255,7 @@ function drawCuneiform(c, cx, cy, h, po, fi) {
       c.save(); c.beginPath(); pts.forEach((q, j) => j ? c.lineTo(X(q[0]), Y(q[1])) : c.moveTo(X(q[0]), Y(q[1]))); c.closePath(); c.clip();
       const ys = Y(sh.cut), ye = Y(1370), H = ye - ys, xs = pts.map(q => X(q[0])), x0 = Math.min(...xs) - 8, x1 = Math.max(...xs) + 8;
       c.beginPath(); c.rect(x0 - 20, ys, x1 - x0 + 40, H + 40); c.clip();
-      const lw = Math.max(1.2 * DPR, 8 * k), sp = lw * .55, nSys = Math.ceil(H / sp) + 2, nRnd = Math.ceil(3.2 * H / lw), pf = fi * 1.1;
+      const lw = Math.max(.7 * DPR, 4.4 * k), sp = lw * .55, nSys = Math.ceil(H / sp) + 2, nRnd = Math.ceil(3.2 * H / lw), pf = fi * 1.1;
       c.lineCap = 'round'; c.lineWidth = lw; c.beginPath();
       for (let j = 0; j < nRnd + nSys; j++) {
         const sd = i * 4099 + j, key = Math.pow(hs1(sd, 12), .3), g = clamp((pf - key) * 7, 0, 1); if (g <= 0) continue;
@@ -1317,7 +1318,7 @@ function drawOpening(t0) {
   } else { // the geometry's own lines drift, turn and settle into the illustration
     if (!opCache || opCache.key !== w + 'x' + h) opCache = buildOpCache(cx, cy, u, H);
     const tc = t - MC; opCache.pairs.forEach(([a, b], j) => { // whole lines slide straight into the illustration's lines (no dots)
-      const q = Math.pow(clamp((tc - hs1(j, 1) * .12) / .8, 0, 1), 2.4); // accelerating shrink
+      const q = Math.pow(clamp((tc - hs1(j, 1) * .12) / .6, 0, 1), 2.4); // accelerating shrink
       if (j % 4) { const fa = 1 - clamp(tc / .35, 0, 1); if (fa <= 0) return; const q2 = q * .25; line(lerp(a[0], b[0], q2), lerp(a[1], b[1], q2), lerp(a[2], b[2], q2), lerp(a[3], b[3], q2), fa); return; } // half of the lines just fade away
       line(lerp(a[0], b[0], q), lerp(a[1], b[1], q), lerp(a[2], b[2], q), lerp(a[3], b[3], q), 1);
     });
@@ -1667,7 +1668,7 @@ function frame(ts) {
     let rem = P.pl, qx = pl[0][0], qy = pl[0][1]; for (let k = 1; k < pl.length; k++) { const sl = Math.hypot(pl[k][0] - pl[k - 1][0], pl[k][1] - pl[k - 1][1]); if (rem <= sl) { const f = sl ? rem / sl : 0; qx = lerp(pl[k - 1][0], pl[k][0], f); qy = lerp(pl[k - 1][1], pl[k][1], f); rem = -1; break; } rem -= sl; qx = pl[k][0]; qy = pl[k][1]; }
     P.rx = qx; P.ry = qy;
   } else P.wasDr = false;
-  if (state !== 'hit') { const tp = entPos(P.x, P.y); if (!(P.drawing && trail.length)) smoothPos(P, tp[0], tp[1], dt, P.spd ? Math.max(7, P.spd * 1.1) : 14); for (const so of sous) { const q = entPos(so.x, so.y); smoothPos(so, q[0], q[1], dt, Math.max(2.5, so.sp * 1.1)); } }
+  if (state !== 'hit') { const tp = entPos(P.x, P.y); if (!(P.drawing && trail.length)) smoothPos(P, tp[0], tp[1], dt, P.spd ? Math.max(7, P.spd * 1.1) : 14); for (const so of sous) { const q = entPos(so.x, so.y); smoothPos(so, q[0], q[1], dt, Math.max(2.5, so.sp * SPD_K * 1.1)); } }
   // camera for tall stages
   { const fh = GH * cdev, fw = GW * cdev; camY = fh > viewH ? clamp(P.ry - viewH / 2, 0, fh - viewH) : 0; camX = fw > viewW ? clamp(P.rx - viewW / 2, 0, fw - viewW) : 0; }
   let sx = 0, sy = 0; if (shake > 0) { sx = rnd(-1, 1) * shake * DPR; sy = rnd(-1, 1) * shake * DPR; }
