@@ -1287,8 +1287,9 @@ function buildOpCache(cx, cy, u, H) {
   return { key: cv.width + 'x' + cv.height, pairs };
 }
 function drawOpening(t0) {
+  let rotP = 0; // the geometry's turning is steady (linear in real time) while its size follows the thrown-object curve
   if (t0 >= 7.0) { // thrown-object timing: the geometry flies out decelerating (rise), hangs at the top, then falls back accelerating (shrink into the logo)
-    const gu = t0 - 7.0;
+    const gu = t0 - 7.0; rotP = clamp((gu - .114) / (GEO_RISE + GEO_HANG - .114), 0, 1);
     if (gu < GEO_RISE) { const p = gu / GEO_RISE; t0 = 7.0 + .7 * (1 - (1 - p) * (1 - p)); }
     else if (gu < GEO_RISE + GEO_HANG) t0 = 7.7 + (gu - GEO_RISE) / GEO_HANG * .5;
     else t0 = 8.2 + (gu - GEO_RISE - GEO_HANG);
@@ -1316,7 +1317,7 @@ function drawOpening(t0) {
     const tr = t - 2.4, uu = u * (1 + .5 * clamp(tr / (MC - 2.4), 0, 1) + .08 * gh); let prev = null; // the geometry keeps swelling, past the screen edges
     for (let k = 0; k < 14; k++) {
       const g = k === 0 ? 1 : clamp((t - RS[k - 1]) / .5, 0, 1); if (g <= 0) break;
-      const fin = ringPts(k, tr + gh, cx, cy, uu, 1), n = fin.length;
+      const fin = ringPts(k, 3.1 * rotP, cx, cy, uu, 1), n = fin.length;
       const pts = fin.map((q, i) => { const v = prev ? prev[Math.floor(i * prev.length / n) % prev.length] : q; return [lerp(v[0], q[0], g), lerp(v[1], q[1], g)]; }); // each shape's vertices split off the previous shape's corners
       // batched: one path per alpha level (a few strokes per ring instead of hundreds, so the phone keeps a steady frame rate)
       c.strokeStyle = '#fff'; c.lineWidth = lw;
