@@ -1295,11 +1295,12 @@ function drawOpening(t0) {
   }
   const hold = t0 >= 5.0 && t0 < 7.0 ? t0 - 5.0 : 0; // the pulsing dot alone stays 2 s longer
   t0 = t0 >= 7.0 ? t0 - 2.0 : t0 >= 5.0 ? 5.0 : t0;
-  const gh = t0 >= 5.7 ? Math.min(1, (t0 - 5.7) / .5) : 0; // the fully swollen geometry keeps swelling faintly for 0.5 s
+  const ghr = t0 >= 5.7 ? Math.min(1, (t0 - 5.7) / .5) : 0, gh = ghr * ghr * (3 - 2 * ghr); // the fully swollen geometry keeps swelling faintly for 0.5 s
   t0 = t0 >= 6.2 ? t0 - .5 : t0 >= 5.7 ? 5.699 : t0;
   t0 = t0 < 5.0 ? OP_G * Math.pow(t0 / 5.0, 1.5) : t0 < 5.7 ? OP_G + (OP_V - OP_G) * (t0 - 5.0) / .7 : OP_V + t0 - 5.7; // gathering (2s longer) speeds up, geometry follows quickly
   let t = t0 < OP_G ? t0 : t0 - OP_G + .5; if (t >= 1.076) t += 1.324; // dot -> triangle takes 0.1 s
   const w = cv.width, h = cv.height, cx = w / 2, cy = h / 2, u = Math.min(w, h) / 100, c = ctx, H = Math.min(u * 46, h * .5);
+  if (!opCache || opCache.key !== w + 'x' + h) opCache = buildOpCache(cx, cy, u, H); // build the shrink targets up front so no frame hitches when the shrink starts
   c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
   const lw = Math.max(.35, DPR * .18), dd = Math.max(2, Math.round(DPR * 2)), r0 = u * 8.5, gapF = .866 * r0;
   const dot = (x, y, r, a) => { c.globalAlpha = a; c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalAlpha = 1; };
