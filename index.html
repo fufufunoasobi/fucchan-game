@@ -1273,7 +1273,7 @@ function drawCuneiform(c, cx, cy, h, po, fi) {
   c.restore();
 }
 const SHRINK_T = .9; // duration of the shrink into the logo (was 0.6)
-const GEO_RISE = .7, GEO_HANG = .3, ROT_END = 1.0, COLLAPSE_LEAD = .9; // ROT_END: total turn of the geometry (slow)
+const GEO_RISE = .7, GEO_HANG = .3, ROT_END = 1.0, COLLAPSE_LEAD = 1.0; // ROT_END: total turn of the geometry (slow)
 const OP_G = 5.0, OP_V = 7.676, OP_W = 4.2, OP_REAL = 13.7 - (1.2 - .7 - .3), MC = 4.5, RS = Array.from({ length: 13 }, (_, i) => 2.4 + i * .13);
 let titleFade = -1, openG = null, opCache = null;
 function ringPts(k, tr, cx, cy, u, g) { const n = 3 + k, rr = (8.5 + k * 4.5) * u * g, rot = -Math.PI / 2 + tr * .12 * (k % 2 ? 1 : -1); return Array.from({ length: n }, (_, i) => [cx + Math.cos(rot + i * TAU / n) * rr, cy + Math.sin(rot + i * TAU / n) * rr]); }
@@ -1304,7 +1304,7 @@ function drawLooseLines(c, pairs, cc, u, lw, tc, go) { // every line of the geom
 function drawOpening(t0) {
   let rotP = 0, colC = 0, swap = false; // the geometry's turning is steady (linear in real time) while its size follows the thrown-object curve
   if (t0 >= 7.0) { // thrown-object timing: the geometry flies out decelerating (rise), hangs at the top, then falls back accelerating (shrink into the logo)
-    const gu = t0 - 7.0; rotP = clamp((gu - .114) / (GEO_RISE - .114), 0, 1); colC = clamp((gu - (GEO_RISE + GEO_HANG - COLLAPSE_LEAD)) / COLLAPSE_LEAD, 0, 1); colC = Math.pow(colC, 1.4); swap = gu >= GEO_RISE; // the turning ends when the geometry has fully opened; colC: the corners start to drift apart (may begin while it is still opening); swap: from then on the very same lines are drawn from the stored edge list
+    const gu = t0 - 7.0; rotP = clamp((gu - .114) / (GEO_RISE - .114), 0, 1); colC = clamp((gu - (GEO_RISE + GEO_HANG - COLLAPSE_LEAD)) / COLLAPSE_LEAD, 0, 1); colC = Math.pow(colC, 1.15); swap = gu >= GEO_RISE; // the turning ends when the geometry has fully opened; colC: the corners start to drift apart (may begin while it is still opening); swap: from then on the very same lines are drawn from the stored edge list
     if (gu < GEO_RISE) { const p = gu / GEO_RISE; t0 = 7.0 + .7 * (1 - (1 - p) * (1 - p)); }
     else if (gu < GEO_RISE + GEO_HANG) t0 = 7.7 + (gu - GEO_RISE) / GEO_HANG * .5;
     else t0 = 8.2 + (gu - GEO_RISE - GEO_HANG);
