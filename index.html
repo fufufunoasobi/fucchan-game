@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body><title>75%</title>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="75%"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#02030a"></head><body><title>75%</title>
 <style>
 /* Layout: one full-screen canvas. A thin HUD on top, the playfield is an integer-scaled pixel grid. Everything reads as a black wireframe world that gets colored in by World Heritage photos. */
 :root{--cyan:#19f0ff;--mag:#ff2fd0;--amber:#ffb000;--white:#f4f0ff;--red:#ff3b3b;--mute:#8f86b8;--bg:#02030a;
@@ -32,7 +32,7 @@ background:var(--bg);color:var(--white);font-family:var(--f-jp);overflow:hidden;
 .fx span{display:flex;align-items:center;gap:5px;font-size:12px;padding:3px 8px;border:1px solid var(--cyan);color:var(--cyan);background:rgba(0,0,0,.6)}
 .fx span.m{border-color:var(--mag);color:var(--mag)}
 #cap{position:fixed;left:0;right:0;bottom:12%;z-index:6;text-align:center;font-size:clamp(15px,4.4vw,24px);letter-spacing:.08em;color:var(--white);text-shadow:0 0 10px rgba(25,240,255,.8);pointer-events:none;padding:0 20px;line-height:1.7}
-.ov{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:14px}
+.ov{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;text-align:center;padding:24px 24px max(24px,env(safe-area-inset-bottom,0px));gap:14px}
 .ov.dim{background:rgba(2,3,10,.82)}
 .logo{font-family:var(--f-px);font-size:clamp(52px,20vw,120px);color:var(--white);text-shadow:0 0 12px var(--cyan),0 0 40px var(--mag);letter-spacing:.02em;margin:0}
 .sub{font-size:clamp(9px,2.8vw,12px);color:var(--cyan);letter-spacing:.2em}
@@ -55,7 +55,7 @@ background:var(--bg);color:var(--white);font-family:var(--f-jp);overflow:hidden;
 .vs{writing-mode:vertical-rl;font-size:12px;letter-spacing:.05em;font-weight:700;line-height:1;align-self:flex-start;margin-top:3px}
 #overCune{width:64px;height:70px;opacity:.95}
 #ovOver{transition:opacity 1.2s}
-#gal{position:relative;display:grid;grid-template-columns:repeat(5,1fr);width:min(62vw,250px);margin-bottom:10px}
+#gal{position:relative;display:grid;grid-template-columns:repeat(5,1fr);flex:none;width:min(62vw,250px,32vh);margin-bottom:10px}
 #gal svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #gal .nd{display:flex;align-items:center;justify-content:center;aspect-ratio:1;position:relative}
 #gal img{width:74%;aspect-ratio:1;object-fit:cover;border:1px solid rgba(255,255,255,.7);cursor:pointer}
