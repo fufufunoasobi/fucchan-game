@@ -1318,18 +1318,27 @@ function drawOpening(t0) {
       const g = k === 0 ? 1 : clamp((t - RS[k - 1]) / .5, 0, 1); if (g <= 0) break;
       const fin = ringPts(k, tr + gh, cx, cy, uu, 1), n = fin.length;
       const pts = fin.map((q, i) => { const v = prev ? prev[Math.floor(i * prev.length / n) % prev.length] : q; return [lerp(v[0], q[0], g), lerp(v[1], q[1], g)]; }); // each shape's vertices split off the previous shape's corners
-      for (let i = 0; i < n; i++) line(pts[i][0], pts[i][1], pts[(i + 1) % n][0], pts[(i + 1) % n][1], .9);
-      if (prev) for (let i = 0; i < n; i++) { const b = prev[i % prev.length], b2 = prev[(i + 1) % prev.length]; line(pts[i][0], pts[i][1], b[0] * g + pts[i][0] * (1 - g), b[1] * g + pts[i][1] * (1 - g), .4 * g); line(pts[i][0], pts[i][1], b2[0] * g + pts[i][0] * (1 - g), b2[1] * g + pts[i][1] * (1 - g), .3 * g); }
-      for (const q of pts) dot(q[0], q[1], dd * .7, 1);
+      // batched: one path per alpha level (a few strokes per ring instead of hundreds, so the phone keeps a steady frame rate)
+      c.strokeStyle = '#fff'; c.lineWidth = lw;
+      c.globalAlpha = .9; c.beginPath(); for (let i = 0; i < n; i++) { c.moveTo(pts[i][0], pts[i][1]); c.lineTo(pts[(i + 1) % n][0], pts[(i + 1) % n][1]); } c.stroke();
+      if (prev) {
+        c.globalAlpha = .4 * g; c.beginPath(); for (let i = 0; i < n; i++) { const b = prev[i % prev.length]; c.moveTo(pts[i][0], pts[i][1]); c.lineTo(b[0] * g + pts[i][0] * (1 - g), b[1] * g + pts[i][1] * (1 - g)); } c.stroke();
+        c.globalAlpha = .3 * g; c.beginPath(); for (let i = 0; i < n; i++) { const b2 = prev[(i + 1) % prev.length]; c.moveTo(pts[i][0], pts[i][1]); c.lineTo(b2[0] * g + pts[i][0] * (1 - g), b2[1] * g + pts[i][1] * (1 - g)); } c.stroke();
+      }
+      c.globalAlpha = 1; c.fillStyle = '#fff'; c.beginPath(); for (const q of pts) { c.moveTo(q[0] + dd * .7, q[1]); c.arc(q[0], q[1], dd * .7, 0, TAU); } c.fill();
       prev = pts;
     }
   } else { // the geometry's own lines drift, turn and settle into the illustration
     if (!opCache || opCache.key !== w + 'x' + h) opCache = buildOpCache(cx, cy, u, H);
-    const tc = t - MC; opCache.pairs.forEach(([a, b], j) => { // whole lines slide straight into the illustration's lines (no dots)
+    const tc = t - MC, fa = 1 - clamp(tc / .35, 0, 1); // batched: faint lines in one path, solid lines in another
+    c.strokeStyle = '#fff'; c.lineWidth = lw;
+    const P1 = new Path2D(), P2 = new Path2D(); // 1 = lines that just fade away, 2 = lines that slide into the logo
+    opCache.pairs.forEach(([a, b], j) => {
       const q = Math.pow(clamp((tc - hs1(j, 1) * .12) / .6, 0, 1), 2); // accelerating shrink (free fall)
-      if (j % 4) { const fa = 1 - clamp(tc / .35, 0, 1); if (fa <= 0) return; const q2 = q * .25; line(lerp(a[0], b[0], q2), lerp(a[1], b[1], q2), lerp(a[2], b[2], q2), lerp(a[3], b[3], q2), fa); return; } // half of the lines just fade away
-      line(lerp(a[0], b[0], q), lerp(a[1], b[1], q), lerp(a[2], b[2], q), lerp(a[3], b[3], q), 1);
+      if (j % 4) { if (fa <= 0) return; const q2 = q * .25; P1.moveTo(lerp(a[0], b[0], q2), lerp(a[1], b[1], q2)); P1.lineTo(lerp(a[2], b[2], q2), lerp(a[3], b[3], q2)); return; }
+      P2.moveTo(lerp(a[0], b[0], q), lerp(a[1], b[1], q)); P2.lineTo(lerp(a[2], b[2], q), lerp(a[3], b[3], q));
     });
+    if (fa > 0) { c.globalAlpha = fa; c.stroke(P1); } c.globalAlpha = 1; c.stroke(P2);
   }
   if (t0 >= OP_G && t > MC + 1.0) drawCuneiform(c, cx, cy, H, 2, clamp((t - MC - 1.1) / 2.4, 0, 1));
 }
