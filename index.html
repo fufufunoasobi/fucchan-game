@@ -941,7 +941,7 @@ function beginStageIntro(s) {
   musicSet(Math.min(4, Math.floor((s - 1) / 6)));
   sfxZouBirth();
 }
-{ const ds = $('devStage'); for (let i = 1; i <= 30; i++) ds.add(new Option('STAGE ' + i, i)); ds.add(new Option('ENDING', 31)); ds.add(new Option('STAGE 31 (hidden)', 32)); ds.onchange = () => { devStage = +ds.value; }; } // temporary test picker
+{ const ds = $('devStage'); for (let i = 1; i <= 30; i++) ds.add(new Option('STAGE ' + i, i)); ds.add(new Option('STAGE 30 FINISH', 33)); ds.add(new Option('ENDING', 31)); ds.add(new Option('STAGE 31 (hidden)', 32)); ds.onchange = () => { devStage = +ds.value; }; } // temporary test picker
 $('lb').addEventListener('click', () => { $('lb').hidden = true; });
 function layout2() { // HUD became visible → recompute layout once
   const hh = hudEl.getBoundingClientRect().bottom;
@@ -1217,6 +1217,12 @@ let opT = 0, opPhase = -1, opHit = false;
 function startOpening() {
   if (devStage === 31) { $('ovTitle').hidden = true; startEnding(); return; }
   if (devStage === 32) { $('ovTitle').hidden = true; startHidden(); return; }
+  if (devStage === 33) { // test: the moment the last stage is cleared (about three quarters of the field already claimed)
+    $('ovTitle').hidden = true; zouMode = false; initAudio(); lives = 3; score = 0; nextLife = 100000; lifeDue = 0; cleared = Array.from({ length: 29 }, (_, i) => i + 1); opPre = false; preStage = 0; capEl.textContent = '';
+    hudEl.hidden = false; hudEl.style.visibility = ''; $('mute').hidden = !ac; layout(); initStage(STAGES); musicSet(4);
+    for (let y = 1; y < GH - 1; y++) for (let x = 1; x < GW - 1; x++) { const i = idx(x, y); if (!grid[i] && x < 1 + (GW - 2) * .77) { grid[i] = 1; claimT[i] = -1; claimedN++; } }
+    dirty = true; startClear(); return;
+  }
   zouMode = false; // temporary: jump to the ending
   $('ovTitle').hidden = true; state = 'opening'; opT = 0; opHit = false; opPre = false; preStage = 0; cleared = []; opPhase = -1; $('mute').hidden = !ac;
   lives = 3; score = 0; nextLife = 100000; lifeDue = 0; stage = 1; grid = null; pic = loadPic(0); loadPic(1);
@@ -1274,7 +1280,8 @@ function drawCuneiform(c, cx, cy, h, po, fi) {
 }
 const SHRINK_T = .9; // duration of the shrink into the logo (was 0.6)
 const GEO_RISE = .7, GEO_HANG = .3, ROT_END = 1.0, COLLAPSE_LEAD = 1.0; // ROT_END: total turn of the geometry (slow)
-const OP_G = 5.0, OP_V = 7.676, OP_W = 4.2, OP_REAL = 13.7 - (1.2 - .7 - .3), MC = 4.5, RS = Array.from({ length: 13 }, (_, i) => 2.4 + i * .13);
+const OP2 = { TB0: .12, TB: 1.5, TT0: 1.4, DT: .75, DF: 2.4, ZM: 4 / 3, N: 2800 }; OP2.TF = OP2.TT0 + OP2.DT + .1; // new opening from the burst on (video time tv = opT - 6.96)
+const OP_TONE = 13.5, OP_G = 5.0, OP_V = 7.676, OP_W = 4.2, OP_REAL = 6.96 + OP2.TF + OP2.DF + .55, MC = 4.5, RS = Array.from({ length: 13 }, (_, i) => 2.4 + i * .13);
 let titleFade = -1, openG = null, opCache = null;
 function ringPts(k, tr, cx, cy, u, g) { const n = 3 + k, rr = (8.5 + k * 4.5) * u * g, rot = -Math.PI / 2 + tr * .12 * (k % 2 ? 1 : -1); return Array.from({ length: n }, (_, i) => [cx + Math.cos(rot + i * TAU / n) * rr, cy + Math.sin(rot + i * TAU / n) * rr]); }
 const hs1 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -1301,10 +1308,49 @@ function drawLooseLines(c, pairs, cc, u, lw, tc, go) { // every line of the geom
   const pr = go ? ease(clamp(tc / SHRINK_T, 0, 1)) : 0; c.strokeStyle = '#fff'; c.lineWidth = lw;
   for (let i = 0; i < 3; i++) { c.globalAlpha = lerp(AL[i], 1, pr); c.stroke(P[i]); } c.globalAlpha = 1;
 }
+let op2C = null;
+function op2Prep() { // geometry of the burst (twelve-point stars, seven sizes) cut into thin pieces, each paired with a piece of the logo outline
+  const w = cv.width, h = cv.height, key = w + 'x' + h; if (op2C && op2C.key === key) return op2C;
+  const cx = w / 2, cy = h / 2, u = Math.min(w, h) / 100, H = Math.min(u * 46, h * .5), R = 290 * u, q0 = -Math.PI / 2, S = [], VT = [];
+  for (let k = 0; k < 7; k++) { const r = R * Math.pow(.66, k), rot = q0 + (k % 2) * Math.PI / 12, pp = Array.from({ length: 12 }, (_, i) => [cx + Math.cos(rot + i * TAU / 12) * r, cy + Math.sin(rot + i * TAU / 12) * r]); VT.push(...pp); for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) S.push([pp[i][0], pp[i][1], pp[j][0], pp[j][1]]); }
+  const tot = S.reduce((a, e) => a + Math.hypot(e[2] - e[0], e[3] - e[1]), 0), tgt = tot / OP2.N, G = [];
+  S.forEach((e, i) => { const m = Math.max(1, Math.round(Math.hypot(e[2] - e[0], e[3] - e[1]) / tgt)); for (let k = 0; k < m; k++) { const s0 = k / m, s1 = (k + 1) / m; G.push({ e, s0, s1, mx: lerp(e[0], e[2], (s0 + s1) / 2), my: lerp(e[1], e[3], (s0 + s1) / 2) }); } });
+  const Te = titleEdges(cx, cy, H), tt = Te.reduce((a, e) => a + Math.hypot(e[2] - e[0], e[3] - e[1]), 0), tg2 = tt / G.length, T = [];
+  for (const e of Te) { const l = Math.hypot(e[2] - e[0], e[3] - e[1]), m = Math.max(1, Math.round(l / tg2)); for (let k = 0; k < m; k++) { const a = k / m, b = (k + 1) / m; T.push([lerp(e[0], e[2], a), lerp(e[1], e[3], a), lerp(e[0], e[2], b), lerp(e[1], e[3], b)]); } }
+  const ang = (x, y) => Math.atan2(y - cy, x - cx); G.sort((a, b) => ang(a.mx, a.my) - ang(b.mx, b.my)); T.sort((a, b) => ang((a[0] + a[2]) / 2, (a[1] + a[3]) / 2) - ang((b[0] + b[2]) / 2, (b[1] + b[3]) / 2));
+  const disp = (k, x, y) => { const r1 = hs1(k, 24), r2 = hs1(k, 25), an = r1 * TAU, d = Math.hypot(x - cx, y - cy) || 1, m = (.3 + r2) * u * 16; return [(x - cx) / d * m + Math.cos(an) * u * 3, (y - cy) / d * m + Math.sin(an) * u * 3]; }; // how far a corner flies when the lines come apart (it is a corner, so lines sharing it stay joined)
+  const key2 = (x, y) => Math.round(x * 2) * 7919 + Math.round(y * 2);
+  const items = G.map((g, j) => {
+    let b = T[Math.floor(j * T.length / G.length)]; const e = g.e, a = [lerp(e[0], e[2], g.s0), lerp(e[1], e[3], g.s0), lerp(e[0], e[2], g.s1), lerp(e[1], e[3], g.s1)];
+    const d1 = Math.hypot(a[0] - b[0], a[1] - b[1]) + Math.hypot(a[2] - b[2], a[3] - b[3]), d2 = Math.hypot(a[0] - b[2], a[1] - b[3]) + Math.hypot(a[2] - b[0], a[3] - b[1]); if (d2 < d1) b = [b[2], b[3], b[0], b[1]];
+    return { a, b, sA: g.s0, sB: g.s1, dA: disp(key2(e[0], e[1]), e[0], e[1]), dB: disp(key2(e[2], e[3]), e[2], e[3]), rr: (hs1(j, 31) - .5) * 2.2, dl: hs1(j, 1) * .1 };
+  });
+  return op2C = { key, items, VT, cx, cy, H };
+}
 function drawOpening(t0) {
+  const d = op2Prep(); if (t0 < 7.0) { drawOpeningOld(t0); return; }
+  const c = ctx, w = cv.width, h = cv.height, { items, VT, cx, cy, H } = d, t = t0 - 6.96, O = OP2;
+  c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+  if (t < O.TB0) return; // the dot has vanished; the burst follows at once
+  const dd = Math.max(2, Math.round(DPR * 2)), lw = Math.max(.5, DPR * .45), bp = clamp((t - O.TB0) / O.TB, 0, 1), sc = (1 - Math.pow(1 - bp, 3.6)) * O.ZM; // first very fast, slowing as it opens
+  const colC = clamp((t - .7) / (O.TT0 + .5 - .7), 0, 1), prog = clamp((t - O.TT0) / (O.DT + .2), 0, 1), path = new Path2D();
+  for (let j = 0; j < items.length; j++) {
+    const it = items[j], a = it.a, dA = it.dA, dB = it.dB, b = it.b;
+    let x1 = cx + (a[0] - cx) * sc + colC * lerp(dA[0], dB[0], it.sA), y1 = cy + (a[1] - cy) * sc + colC * lerp(dA[1], dB[1], it.sA), x2 = cx + (a[2] - cx) * sc + colC * lerp(dA[0], dB[0], it.sB), y2 = cy + (a[3] - cy) * sc + colC * lerp(dA[1], dB[1], it.sB);
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, ra = it.rr * colC, c2 = Math.cos(ra), s2 = Math.sin(ra); // each piece also turns about its middle
+    const X1 = mx + (x1 - mx) * c2 - (y1 - my) * s2, Y1 = my + (x1 - mx) * s2 + (y1 - my) * c2, X2 = mx + (x2 - mx) * c2 - (y2 - my) * s2, Y2 = my + (x2 - mx) * s2 + (y2 - my) * c2;
+    const q = Math.pow(clamp((t - O.TT0 - it.dl) / O.DT, 0, 1), 2); // then every piece flies to its place in the logo
+    path.moveTo(lerp(X1, b[0], q), lerp(Y1, b[1], q)); path.lineTo(lerp(X2, b[2], q), lerp(Y2, b[3], q));
+  }
+  const da = 1 - clamp((t - O.TT0) / .2, 0, 1);
+  if (da > 0) { c.globalAlpha = da; c.fillStyle = '#fff'; for (const q of VT) { const x = cx + (q[0] - cx) * sc, y = cy + (q[1] - cy) * sc; c.fillRect(Math.round(x - dd / 2), Math.round(y - dd / 2), dd, dd); } c.globalAlpha = 1; }
+  c.strokeStyle = '#fff'; c.lineWidth = lerp(lw, Math.max(1, DPR * 1.1), prog); c.globalAlpha = lerp(.75, 1, Math.max(prog, bp === 1 ? 0 : 1)); c.stroke(path); c.globalAlpha = 1;
+  if (t >= O.TF - .05) drawCuneiform(c, cx, cy, H, 2, clamp((t - O.TF) / O.DF, 0, 1));
+}
+function drawOpeningOld(t0) {
   let rotP = 0, colC = 0, swap = false; // the geometry's turning is steady (linear in real time) while its size follows the thrown-object curve
   if (t0 >= 7.0) { // thrown-object timing: the geometry flies out decelerating (rise), hangs at the top, then falls back accelerating (shrink into the logo)
-    const gu = t0 - 7.0; rotP = clamp((gu - .114) / (GEO_RISE - .114), 0, 1); colC = clamp((gu - (GEO_RISE + GEO_HANG - COLLAPSE_LEAD)) / COLLAPSE_LEAD, 0, 1); colC = Math.pow(colC, 1.15); swap = gu >= GEO_RISE; // the turning ends when the geometry has fully opened; colC: the corners start to drift apart (may begin while it is still opening); swap: from then on the very same lines are drawn from the stored edge list
+    const gu = t0 - 7.0; rotP = clamp((gu - .114) / (GEO_RISE - .114), 0, 1); colC = clamp((gu - (GEO_RISE + GEO_HANG - COLLAPSE_LEAD)) / COLLAPSE_LEAD, 0, 1); colC = Math.pow(colC, .75); swap = gu >= GEO_RISE; // the turning ends when the geometry has fully opened; colC: the corners start to drift apart (may begin while it is still opening); swap: from then on the very same lines are drawn from the stored edge list
     if (gu < GEO_RISE) { const p = gu / GEO_RISE; t0 = 7.0 + .7 * (1 - (1 - p) * (1 - p)); }
     else if (gu < GEO_RISE + GEO_HANG) t0 = 7.7 + (gu - GEO_RISE) / GEO_HANG * .5;
     else t0 = 8.2 + (gu - GEO_RISE - GEO_HANG);
@@ -1360,9 +1406,9 @@ function drawTitleFade() { // the title lingers over the first moments of the st
 function sfxOpenTone(delay) { // one long single note that fades out by the end of the opening
   if (!ac) return; delay = delay || 0; const t = now() + delay, o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter();
   o.type = 'triangle'; o.frequency.value = 196; lp.type = 'lowpass'; lp.frequency.value = 900;
-  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.62, t + .08); g.gain.linearRampToValueAtTime(0, t + OP_REAL - delay);
-  const o2 = ac.createOscillator(), g2 = ac.createGain(); o2.type = 'sine'; o2.frequency.value = 392; g2.gain.value = .3; o2.connect(g2); g2.connect(lp); o2.start(t); o2.stop(t + OP_REAL - delay + .1);
-  o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t + OP_REAL - delay + .1); openG = g;
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.62, t + .08); g.gain.linearRampToValueAtTime(0, t + OP_TONE - delay);
+  const o2 = ac.createOscillator(), g2 = ac.createGain(); o2.type = 'sine'; o2.frequency.value = 392; g2.gain.value = .3; o2.connect(g2); g2.connect(lp); o2.start(t); o2.stop(t + OP_TONE - delay + .1);
+  o.connect(lp); lp.connect(g); g.connect(master); o.start(t); o.stop(t + OP_TONE - delay + .1); openG = g;
 }
 function stopOpenTone() { if (!openG || !ac) return; const t = now(); openG.gain.cancelScheduledValues(t); openG.gain.setValueAtTime(Math.max(.0001, openG.gain.value), t); openG.gain.linearRampToValueAtTime(0, t + .3); openG = null; }
 function drawCover(c, p, x, y, w, h) {
