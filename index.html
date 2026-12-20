@@ -1272,8 +1272,8 @@ function drawCuneiform(c, cx, cy, h, po, fi) {
   });
   c.restore();
 }
-const GEO_RISE = .7, GEO_HANG = .3, ROT_END = 1.5, COLLAPSE_LEAD = .2; // ROT_END: total turn of the geometry (slow)
-const OP_G = 5.0, OP_V = 7.676, OP_W = 4.2, OP_REAL = 13.7 - (1.2 - .7 - .3), MC = 4.5, RS = Array.from({ length: 13 }, (_, i) => 2.4 + i * .13);
+const GEO_RISE = .7, GEO_HANG = .45, ROT_END = 1.5, COLLAPSE_LEAD = .4; // ROT_END: total turn of the geometry (slow)
+const OP_G = 5.0, OP_V = 7.676, OP_W = 4.2, OP_REAL = 13.7 - (1.2 - .7 - .45), MC = 4.5, RS = Array.from({ length: 13 }, (_, i) => 2.4 + i * .13);
 let titleFade = -1, openG = null, opCache = null;
 function ringPts(k, tr, cx, cy, u, g) { const n = 3 + k, rr = (8.5 + k * 4.5) * u * g, rot = -Math.PI / 2 + tr * .12 * (k % 2 ? 1 : -1); return Array.from({ length: n }, (_, i) => [cx + Math.cos(rot + i * TAU / n) * rr, cy + Math.sin(rot + i * TAU / n) * rr]); }
 const hs1 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
