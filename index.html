@@ -1272,6 +1272,7 @@ function drawCuneiform(c, cx, cy, h, po, fi) {
   });
   c.restore();
 }
+const FAINT = .3, SOLID = .9; // brightness of the loose lines (3 of 4 are faint and fade away; 1 of 4 is solid and flies into the logo)
 const SHRINK_T = .9; // duration of the shrink into the logo (was 0.6)
 const GEO_RISE = .7, GEO_HANG = .3, ROT_END = 1.5, COLLAPSE_LEAD = .6; // ROT_END: total turn of the geometry (slow)
 const OP_G = 5.0, OP_V = 7.676, OP_W = 4.2, OP_REAL = 13.7 - (1.2 - .7 - .3), MC = 4.5, RS = Array.from({ length: 13 }, (_, i) => 2.4 + i * .13);
@@ -1336,9 +1337,9 @@ function drawOpening(t0) {
       prev = pts;
     }
     if (xfC > 0 && opCache) { // loose lines: the same edges, now breaking away from each other
-      const P = new Path2D(); c.strokeStyle = '#fff'; c.lineWidth = lw;
-      opCache.pairs.forEach(([a], j) => { const x = opXf(a, j, colC, u); P.moveTo(x[0], x[1]); P.lineTo(x[2], x[3]); });
-      c.globalAlpha = xfC; c.stroke(P); c.globalAlpha = 1;
+      const PF = new Path2D(), PS = new Path2D(); c.strokeStyle = '#fff'; c.lineWidth = lw; // faint lines (3 of 4) stay faint, solid lines stay solid: no sudden burst of white lines
+      opCache.pairs.forEach(([a], j) => { const x = opXf(a, j, colC, u), P = j % 4 ? PF : PS; P.moveTo(x[0], x[1]); P.lineTo(x[2], x[3]); });
+      c.globalAlpha = FAINT * xfC; c.stroke(PF); c.globalAlpha = SOLID * xfC; c.stroke(PS); c.globalAlpha = 1;
     }
   } else { // the geometry's own lines drift, turn and settle into the illustration
     if (!opCache || opCache.key !== w + 'x' + h) opCache = buildOpCache(cx, cy, u, H);
@@ -1350,7 +1351,7 @@ function drawOpening(t0) {
       if (j % 4) { if (fa <= 0) return; const q2 = q * .25; P1.moveTo(lerp(a[0], b[0], q2), lerp(a[1], b[1], q2)); P1.lineTo(lerp(a[2], b[2], q2), lerp(a[3], b[3], q2)); return; }
       P2.moveTo(lerp(a[0], b[0], q), lerp(a[1], b[1], q)); P2.lineTo(lerp(a[2], b[2], q), lerp(a[3], b[3], q));
     });
-    if (fa > 0) { c.globalAlpha = fa; c.stroke(P1); } c.globalAlpha = 1; c.stroke(P2);
+    if (fa > 0) { c.globalAlpha = FAINT * fa; c.stroke(P1); } c.globalAlpha = SOLID + (1 - SOLID) * clamp(tc / .6, 0, 1); c.stroke(P2); c.globalAlpha = 1;
   }
   if (t0 >= OP_G && t > MC + 1.0) drawCuneiform(c, cx, cy, H, 2, clamp((t - MC - 1.1) / 2.4, 0, 1));
 }
