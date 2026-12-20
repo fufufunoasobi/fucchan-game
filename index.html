@@ -1312,8 +1312,8 @@ function drawOpening(t0) {
   const dot = (x, y, r, a) => { c.globalAlpha = a; c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalAlpha = 1; };
   const line = (x1, y1, x2, y2, a) => { c.globalAlpha = a; c.strokeStyle = '#fff'; c.lineWidth = lw; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.globalAlpha = 1; };
   if (t0 < OP_G) { specks(c, cx, cy, u, t0); const gq = Math.pow(t0 / OP_G, 2.2); bigDot(c, cx, cy, 0, .6 + .4 * gq, .4 + .6 * gq); }
-  else if (hold > 0) { const kk = clamp((hold - 1.5) / .35, 0, 1), sc = 1 - kk * kk * (3 - 2 * kk); if (sc > .01) bigDot(c, cx, cy, .5 + hold, 1, sc); } // the dot shrinks until it vanishes (stays gone for ~0.15 s), then bursts open
-  else if (t < .8) { const kk = clamp((t - .5) / .3, 0, 1); bigDot(c, cx, cy, t, 1, Math.max(.02, kk)); }
+  else if (hold > 0) { const base = 1 - .7 * Math.pow(hold / 2, 1.5), sc = base * (1 - clamp((hold - 1.96) / .04, 0, 1)); if (sc > .01) bigDot(c, cx, cy, .5 + hold, 1, sc); } // the pulsing dot slowly dwindles to a tiny dot, then vanishes in an instant (~0.04 s) before it bursts
+  else if (t < .8) { const kk = clamp((t - .5) / .3, 0, 1); bigDot(c, cx, cy, t, 1, Math.max(.3, kk)); }
   else if (t < 1.076) { // the single dot splits into three that open out into the triangle
     const k = clamp((t - .8) / .276, 0, 1), A = [cx - gapF * k, cy + .5 * r0 * k], B = [cx + gapF * k, cy + .5 * r0 * k], C = [cx, cy - r0 * k];
     if (k > .02) { line(A[0], A[1], B[0], B[1], 1); line(A[0], A[1], C[0], C[1], 1); line(B[0], B[1], C[0], C[1], 1); }
