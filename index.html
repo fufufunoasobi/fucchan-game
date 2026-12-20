@@ -1272,7 +1272,7 @@ function drawCuneiform(c, cx, cy, h, po, fi) {
   });
   c.restore();
 }
-const GEO_RISE = .7, GEO_HANG = .3;
+const GEO_RISE = .7, GEO_HANG = .3, ROT_END = 1.5; // ROT_END: total turn of the geometry (slow)
 const OP_G = 5.0, OP_V = 7.676, OP_W = 4.2, OP_REAL = 13.7 - (1.2 - .7 - .3), MC = 4.5, RS = Array.from({ length: 13 }, (_, i) => 2.4 + i * .13);
 let titleFade = -1, openG = null, opCache = null;
 function ringPts(k, tr, cx, cy, u, g) { const n = 3 + k, rr = (8.5 + k * 4.5) * u * g, rot = -Math.PI / 2 + tr * .12 * (k % 2 ? 1 : -1); return Array.from({ length: n }, (_, i) => [cx + Math.cos(rot + i * TAU / n) * rr, cy + Math.sin(rot + i * TAU / n) * rr]); }
@@ -1281,7 +1281,7 @@ function sampleEdges(edges, dl) { const out = []; for (const e of edges) { const
 function geoEdges(cx, cy, u, tr) { const ed = []; let prev = null; for (let k = 0; k < 14; k++) { const pts = ringPts(k, tr, cx, cy, u, 1); for (let i = 0; i < pts.length; i++) { const b = pts[(i + 1) % pts.length]; ed.push([pts[i][0], pts[i][1], b[0], b[1]]); if (prev) { const q = prev[i % prev.length], q2 = prev[(i + 1) % prev.length]; ed.push([pts[i][0], pts[i][1], q[0], q[1]]); ed.push([pts[i][0], pts[i][1], q2[0], q2[1]]); } } prev = pts; } return ed; }
 function titleEdges(cx, cy, H) { const kk = H / 1370, ed = []; for (const sh of CUNE) for (let i = 0; i < sh.p.length; i++) { const a = sh.p[i], b = sh.p[(i + 1) % sh.p.length]; ed.push([cx + (a[0] - 626) * kk, cy + (a[1] - 685) * kk, cx + (b[0] - 626) * kk, cy + (b[1] - 685) * kk]); } return ed; }
 function buildOpCache(cx, cy, u, H) {
-  const G = geoEdges(cx, cy, u * 1.58, MC - 2.4 + 1.0).flatMap(e => { const mx = (e[0] + e[2]) / 2, my = (e[1] + e[3]) / 2; return [[e[0], e[1], mx, my], [mx, my, e[2], e[3]]]; }), T = titleEdges(cx, cy, H), ang = (d) => Math.atan2((d[1] + d[3]) / 2 - cy, (d[0] + d[2]) / 2 - cx);
+  const G = geoEdges(cx, cy, u * 1.58, ROT_END).flatMap(e => { const mx = (e[0] + e[2]) / 2, my = (e[1] + e[3]) / 2; return [[e[0], e[1], mx, my], [mx, my, e[2], e[3]]]; }), T = titleEdges(cx, cy, H), ang = (d) => Math.atan2((d[1] + d[3]) / 2 - cy, (d[0] + d[2]) / 2 - cx);
   G.sort((a, b) => ang(a) - ang(b)); T.sort((a, b) => ang(a) - ang(b));
   const pairs = G.map((a, j) => { let b = T[Math.floor(j * T.length / G.length)].slice(); const d1 = Math.hypot(a[0] - b[0], a[1] - b[1]) + Math.hypot(a[2] - b[2], a[3] - b[3]), d2 = Math.hypot(a[0] - b[2], a[1] - b[3]) + Math.hypot(a[2] - b[0], a[3] - b[1]); if (d2 < d1) b = [b[2], b[3], b[0], b[1]]; return [a, b]; });
   return { key: cv.width + 'x' + cv.height, pairs };
@@ -1307,8 +1307,8 @@ function drawOpening(t0) {
   const dot = (x, y, r, a) => { c.globalAlpha = a; c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalAlpha = 1; };
   const line = (x1, y1, x2, y2, a) => { c.globalAlpha = a; c.strokeStyle = '#fff'; c.lineWidth = lw; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.globalAlpha = 1; };
   if (t0 < OP_G) { specks(c, cx, cy, u, t0); const gq = Math.pow(t0 / OP_G, 2.2); bigDot(c, cx, cy, 0, .6 + .4 * gq, .4 + .6 * gq); }
-  else if (hold > 0) bigDot(c, cx, cy, .5 + hold, 1);
-  else if (t < .8) bigDot(c, cx, cy, t, 1);
+  else if (hold > 0) { const kk = clamp((hold - 1.6) / .4, 0, 1); bigDot(c, cx, cy, .5 + hold, 1, 1 - .65 * kk * kk * (3 - 2 * kk)); } // the dot shrinks to its smallest just before it bursts open
+  else if (t < .8) bigDot(c, cx, cy, t, 1, .35 + .65 * clamp((t - .5) / .3, 0, 1));
   else if (t < 1.076) { // the single dot splits into three that open out into the triangle
     const k = clamp((t - .8) / .276, 0, 1), A = [cx - gapF * k, cy + .5 * r0 * k], B = [cx + gapF * k, cy + .5 * r0 * k], C = [cx, cy - r0 * k];
     if (k > .02) { line(A[0], A[1], B[0], B[1], 1); line(A[0], A[1], C[0], C[1], 1); line(B[0], B[1], C[0], C[1], 1); }
@@ -1317,7 +1317,7 @@ function drawOpening(t0) {
     const tr = t - 2.4, uu = u * (1 + .5 * clamp(tr / (MC - 2.4), 0, 1) + .08 * gh); let prev = null; // the geometry keeps swelling, past the screen edges
     for (let k = 0; k < 14; k++) {
       const g = k === 0 ? 1 : clamp((t - RS[k - 1]) / .5, 0, 1); if (g <= 0) break;
-      const fin = ringPts(k, 3.1 * rotP, cx, cy, uu, 1), n = fin.length;
+      const fin = ringPts(k, ROT_END * rotP, cx, cy, uu, 1), n = fin.length;
       const pts = fin.map((q, i) => { const v = prev ? prev[Math.floor(i * prev.length / n) % prev.length] : q; return [lerp(v[0], q[0], g), lerp(v[1], q[1], g)]; }); // each shape's vertices split off the previous shape's corners
       // batched: one path per alpha level (a few strokes per ring instead of hundreds, so the phone keeps a steady frame rate)
       c.strokeStyle = '#fff'; c.lineWidth = lw;
